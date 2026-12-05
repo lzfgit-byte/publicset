@@ -1,0 +1,79 @@
+name: Release GFW Rules
+
+# 只在 gfw/ 目录下的文件被 push 时触发（也可以手动运行）
+on:
+  push:
+    paths:
+      - 'gfw/**'
+      - '.github/workflows/release-gfw.yml'
+  workflow_dispatch:
+
+# 创建 release / tag 需要写权限
+permissions:
+  contents: write
+
+env:
+  # 固定 tag：每次 push 都覆盖同一个 release，下载链接永久稳定
+  # 想要"每个提交一个 release"，见文件底部的注释
+  TAG: gfw-latest
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collect assets
+        id: assets
+        run: |
+          set -euo pipefail
+          rm -rf out && mkdir -p out
+          cp -a gfw/. out/
+          (cd out && zip -q -r ../gfw-rules.zip .)
+          # 把 gfw/ 下所有文件（含子目录）都作为 release asset，外加一个 zip
+          {
+            echo "list<<EOF"
+            (cd out && find . -type f | sed 's|^\./||' | sed 's|^|out/|')
+            echo "gfw-rules.zip"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Create / update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: GFW Rules
+          body: |
+            由 `gfw/` 目录自动发布
+
+            - commit: `${{ github.sha }}`
+            - 时间: ${{ github.event.head_commit.timestamp }}
+          files: ${{ steps.assets.outputs.list }}
+          # 同名 asset 直接覆盖，否则已存在时报错
+          overwrite_files: true
+          make_latest: true
+
+      # 让 jsDelivr 立刻刷新分支上的文件缓存（仓库需为 public）
+      - name: Purge jsDelivr cache
+        continue-on-error: true
+        run: |
+          for f in gfw/*; do
+            [ -f "$f" ] || continue
+            echo "purge $f"
+            curl -fsS "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${GITHUB_REF_NAME}/${f}" || true
+            curl -fsS "https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@${TAG}/${f}" || true
+          done
+
+# ---------------------------------------------------------------
+# 备选：每次 push 生成一个带时间戳的 release（历史可追溯）
+#
+#   - name: Compute tag
+#     id: tag
+#     run: echo "tag=gfw-$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+#
+# 然后把上面 Create / update release 的 tag_name 改成
+#   tag_name: ${{ steps.tag.outputs.tag }}
+# 并去掉 overwrite_files。
+# 注意：这样的下载 URL 每次都会变，不适合做 Clash 订阅/rule-provider 地址。
+# ---------------------------------------------------------------
