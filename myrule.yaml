@@ -1,0 +1,33 @@
+rules:
+  - RULE-SET,direct-me,DIRECT
+  - RULE-SET,proxy-me,节点选择
+  - GEOSITE,gfw,节点选择
+  - RULE-SET,gfwlist,节点选择
+  - RULE-SET,telegram-ip,节点选择,no-resolve
+  - MATCH,DIRECT
+rule-providers:
+  gfwlist:
+    type: http
+    behavior: domain
+    # 使用转换好的 clash 格式规则集（支持 jsDelivr CDN 加速）
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/gfw.txt"
+    path: ./rules/gfw.yaml
+    interval: 86400
+  telegram-ip:
+    type: http
+    behavior: ipcidr
+    url: "https://testingcf.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/telegramcidr.txt"
+    path: ./rules/telegramcidr.yaml
+    interval: 86400
+  direct-me:
+    type: http
+    behavior: domain
+    url: "https://testingcf.jsdelivr.net/gh/lzfgit-byte/publicset@main/gfw/direct-me.yaml"
+    path: ./ruleset/direct-me.yaml
+    interval: 86400
+  proxy-me:
+    type: http
+    behavior: domain
+    url: "https://testingcf.jsdelivr.net/gh/lzfgit-byte/publicset@main/gfw/proxy-me.yaml"
+    path: ./ruleset/proxy-me.yaml
+    interval: 86400
